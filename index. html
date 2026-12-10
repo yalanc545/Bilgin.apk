@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BİLGİN">
+<title>BİLGİN — Şahsi Kitap Çeviri & Redaksiyon</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #2f81f7;
+    --green: #238636;
+    --amber: #d29922;
+    --red: #da3633;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  h1 { font-size: 18px; margin: 0; letter-spacing: 0.4px; }
+  .badge {
+    font-size: 11px;
+    background: #1f2937;
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 12px;
+    color: #7ee787;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  button, label.btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  button.primary, label.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.success { background: var(--green); border-color: var(--green); color: #fff; }
+  button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  input[type="file"] { display: none; }
+  .status-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .progress-wrap {
+    width: 100%;
+    height: 6px;
+    background: #21262d;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--green);
+    transition: width 0.25s ease;
+  }
+  details {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .field { margin-top: 8px; }
+  .field label { display: block; color: var(--muted); margin-bottom: 3px; }
+  .field input, .field select {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .tab {
+    flex: 1;
+    padding: 8px;
+    font-size: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .tab.active { color: var(--text); border-color: var(--accent); background: #162032; }
+  .viewer {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 44vh;
+    max-height: 55vh;
+    overflow-y: auto;
+    font-size: 14px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .links { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  a.ext {
+    text-decoration: none;
+    color: #58a6ff;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  @media print {
+    header, .grid-2, .grid-3, .status-box, details, .tabs, .links { display: none !important; }
+    body { background: #fff; color: #000; padding: 0; }
+    .viewer { border: none; max-height: none; overflow: visible; color: #000; background: #fff; font-size: 12pt; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BİLGİN</h1>
+  <span class="badge">Halil Cengiz • Özel Sürüm</span>
+</header>
+
+<div class="grid-3">
+  <label class="btn primary" for="fileInput">1. Kitap Seç</label>
+  <input type="file" id="fileInput" accept=".docx,.pdf,.txt">
+  <button id="btnStart" class="success" onclick="baslat()">2. Çevir & Denetle</button>
+  <button id="btnStop" class="danger" onclick="durdur()" disabled>Duraklat</button>
+</div>
+
+<div class="grid-2">
+  <button onclick="indirDocx()">DOCX Olarak İndir</button>
+  <button onclick="yazdirPdf()">PDF Olarak Kaydet</button>
+</div>
+
+<div class="status-box">
+  <div id="statusText">Hazır. Telefondan .docx, .pdf veya .txt dosyası seçin.</div>
+  <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+</div>
+
+<details>
+  <summary>Motor ve API Ayarları (Kayıtlı)</summary>
+  <div class="field">
+    <label>Groq API Anahtarı (Birincil Çeviri — Qwen 27B)</label>
+    <input type="password" id="groqKey" value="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">
+  </div>
+  <div class="field">
+    <label>Gemini API Anahtarı (Karşılaştırmalı Denetim & Yedek)</label>
+    <input type="password" id="geminiKey" value="AQ.Ab8RN6JM_ZLywajdD-NZcPmFeQhr-szBDV87DZ-Huqa1xNyeXw">
+  </div>
+  <div class="field">
+    <label>Parça Boyutu (Kelime)</label>
+    <select id="chunkSize">
+      <option value="700">700 kelime (Yüksek titizlik)</option>
+      <option value="950" selected>950 kelime (Dengeli — Önerilen)</option>
+      <option value="1300">1300 kelime (Hızlı)</option>
+    </select>
+  </div>
+  <div class="field">
+    <button onclick="sifirlaKayit()" style="width:100%; margin-top:4px;">Bu Kitabın İlerleme Kaydını Sıfırla</button>
+  </div>
+</details>
+
+<div class="tabs">
+  <div class="tab active" id="tabOut" onclick="sekmeSec('out')">Nihai Türkçe Metin</div>
+  <div class="tab" id="tabAudit" onclick="sekmeSec('audit')">Denetim & Bağlam Özeti</div>
+</div>
+
+<div class="viewer" id="viewer">Çevrilen ve edebî redaksiyondan geçen metin burada canlı olarak görünecek.
+
+• Bağlantı kesilirse veya sayfayı kapatırsanız ilerleme telefon hafızasında saklanır.
+• Aynı kitabı tekrar seçip "2. Çevir & Denetle" dediğinizde kaldığı parçadan devam eder.</div>
+
+<div class="links">
+  <a class="ext" href="https://colab.research.google.com/drive/19y4hgmx0C3mkq3MBaocTYbvWVLMlDidO" target="_blank">Colab T4 Motorunu Aç</a>
+  <a class="ext" href="https://translate.google.com/?sl=en&tl=tr&op=docs" target="_blank">Google Translate Belge</a>
+</div>
+
+<script>
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+let kitapAdi = '';
+let parcalar = [];
+let tamamlananlar = [];
+let baglamOzeti = 'Henüz önceki bölüm yok.';
+let denetimRaporu = [];
+let calisiyor = false;
+let aktifSekme = 'out';
+
+function durumYaz(msg, yuzde = null) {
+  document.getElementById('statusText').textContent = msg;
+  if (yuzde !== null) {
+    document.getElementById('progressBar').style.width = Math.min(100, Math.max(0, yuzde)) + '%';
+  }
+}
+
+function sekmeSec(s) {
+  aktifSekme = s;
+  document.getElementById('tabOut').classList.toggle('active', s === 'out');
+  document.getElementById('tabAudit').classList.toggle('active', s === 'audit');
+  ekraniGuncelle();
+}
+
+function ekraniGuncelle() {
+  const v = document.getElementById('viewer');
+  if (aktifSekme === 'out') {
+    v.textContent = tamamlananlar.length ? tamamlananlar.join('
+
+') : 'Henüz çevrilmiş parça yok.';
+  } else {
+    v.textContent = 'GÜNCEL BAĞLAM HAFIZASI:
+' + baglamOzeti + '
+
+-----------------------------
+
+' +
+      (denetimRaporu.length ? denetimRaporu.join('
+
+') : 'Henüz denetim notu oluşmadı.');
+  }
+}
+
+function kayitAnahtari() {
+  return 'bilgin_state_' + kitapAdi;
+}
+
+function durumuKaydet() {
+  if (!kitapAdi) return;
+  localStorage.setItem(kayitAnahtari(), JSON.stringify({
+    tamamlananlar,
+    baglamOzeti,
+    denetimRaporu
+  }));
+}
+
+function durumuYukle() {
+  tamamlananlar = [];
+  baglamOzeti = 'Henüz önceki bölüm yok.';
+  denetimRaporu = [];
+  const ham = localStorage.getItem(kayitAnahtari());
+  if (ham) {
+    try {
+      const veri = JSON.parse(ham);
+      tamamlananlar = veri.tamamlananlar || [];
+      baglamOzeti = veri.baglamOzeti || baglamOzeti;
+      denetimRaporu = veri.denetimRaporu || [];
+    } catch (e) {}
+  }
+}
+
+function sifirlaKayit() {
+  if (!kitapAdi) return alert('Önce bir kitap seçin.');
+  localStorage.removeItem(kayitAnahtari());
+  tamamlananlar = [];
+  baglamOzeti = 'Henüz önceki bölüm yok.';
+  denetimRaporu = [];
+  durumYaz('İlerleme kaydı sıfırlandı: ' + kitapAdi, 0);
+  ekraniGuncelle();
+}
+
+function metniParcala(metin, limit) {
+  const paragraflar = metin.split(/
+\s*
+/).map(p => p.trim()).filter(Boolean);
+  const sonuc = [];
+  let grup = [];
+  let sayac = 0;
+  for (const p of paragraflar) {
+    const k = p.split(/\s+/).length;
+    if (grup.length && sayac + k > limit) {
+      sonuc.push(grup.join('
+
+'));
+      grup = [];
+      sayac = 0;
+    }
+    grup.push(p);
+    sayac += k;
+  }
+  if (grup.length) sonuc.push(grup.join('
+
+'));
+  return sonuc;
+}
+
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  kitapAdi = file.name.replace(/\.[^.]+$/, '');
+  durumYaz('Dosya okunuyor: ' + file.name + '...', 5);
+
+  try {
+    let hamMetin = '';
+    const ad = file.name.toLowerCase();
+    if (ad.endsWith('.docx')) {
+      const buf = await file.arrayBuffer();
+      const res = await mammoth.extractRawText({ arrayBuffer: buf });
+      hamMetin = res.value;
+    } else if (ad.endsWith('.pdf')) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const sayfalar = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const sayfa = await pdf.getPage(i);
+        const icerik = await sayfa.getTextContent();
+        sayfalar.push(icerik.items.map(it => it.str).join(' '));
+      }
+      hamMetin = sayfalar.join('
+
+');
+    } else {
+      hamMetin = await file.text();
+    }
+
+    const limit = parseInt(document.getElementById('chunkSize').value, 10) || 950;
+    parcalar = metniParcala(hamMetin, limit);
+    durumuYukle();
+    const yuzde = parcalar.length ? (tamamlananlar.length / parcalar.length) * 100 : 0;
+    durumYaz(`Hazır: "${kitapAdi}" — Toplam ${parcalar.length} parça (${tamamlananlar.length} tamamlanmış).`, yuzde);
+    ekraniGuncelle();
+  } catch (err) {
+    durumYaz('Dosya okuma hatası: ' + err.message, 0);
+  }
+});
+
+async function groqCagir(sistem, kullanici) {
+  const key = document.getElementById('groqKey').value.trim();
+  const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + key
+    },
+    body: JSON.stringify({
+      model: 'qwen/qwen3.8-27b',
+      temperature: 0.25,
+      messages: [
+        { role: 'system', content: sistem },
+        { role: 'user', content: kullanici }
+      ]
+    })
+  });
+  if (!resp.ok) throw new Error('Groq ' + resp.status);
+  const data = await resp.json();
+  return data.choices[0].message.content.trim();
+}
+
+async function geminiCagir(sistem, kullanici) {
+  const key = document.getElementById('geminiKey').value.trim();
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(key);
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: sistem }] },
+      contents: [{ parts: [{ text: kullanici }] }],
+      generationConfig: { temperature: 0.2 }
+    })
+  });
+  if (!resp.ok) throw new Error('Gemini ' + resp.status);
+  const data = await resp.json();
+  return data.candidates[0].content.parts[0].text.trim();
+}
+
+async function yedekliCagir(sistem, kullanici, groqOnce = true) {
+  const sira = groqOnce ? ['groq', 'gemini'] : ['gemini', 'groq'];
+  let sonHata = '';
+  for (const m of sira) {
+    try {
+      if (m === 'groq') return { metin: await groqCagir(sistem, kullanici), motor: 'Groq-Qwen27B' };
+      return { metin: await geminiCagir(sistem, kullanici), motor: 'Gemini-3.8-Flash' };
+    } catch (e) {
+      sonHata = e.message;
+    }
+  }
+  throw new Error('Tüm API motorları kota sınırında (' + sonHata + '). Colab T4 motorunu kullanabilirsiniz.');
+}
+
+async function baslat() {
+  if (!parcalar.length) return alert('Önce "1. Kitap Seç" düğmesiyle dosyanızı yükleyin.');
+  if (calisiyor) return;
+  calisiyor = true;
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnStop').disabled = false;
+
+  const cevirmenSistem =
+    'Sen deneyimli bir edebiyat çevirmenisin. Verilen İngilizce metni hiçbir cümleyi atlamadan, ' +
+    'özetlemeden ve metinde olmayan hiçbir ekleme yapmadan akıcı, doğal Türkiye Türkçesine çevir. ' +
+    'Önceki bölümlerin bağlam özetine ve karakter/terim tutarlılığına sadık kal. Sadece Türkçe çeviriyi ver.';
+
+  const denetmenSistem =
+    'Sen titiz bir yayınevi editörüsün. İngilizce kaynak metin ile Türkçe taslak çeviriyi karşılaştır. ' +
+    'Atlanmış cümle, anlam kayması veya uydurulmuş ekleme varsa düzeltip edebî Türkçeyle son hâlini yaz. ' +
+    'En sona mutlaka şu iki satırı ekle:
+---OZET---
+[Bu parçadaki olayları ve karakter/terim kararlarını 3 kısa cümleyle özetle]';
+
+  try {
+    for (let i = tamamlananlar.length; i < parcalar.length; i++) {
+      if (!calisiyor) break;
+      const yuzde = (i / parcalar.length) * 100;
+      durumYaz(`[${i + 1}/${parcalar.length}] 1. Aşama: Çeviri yapılıyor...`, yuzde);
+
+      const adim1 = await yedekliCagir(
+        cevirmenSistem,
+        `ÖNCEKİ BÖLÜM BAĞLAMI:
+${baglamOzeti}
+
+İNGİLİZCE METİN:
+${parcalar[i]}`,
+        true
+      );
+
+      if (!calisiyor) break;
+      durumYaz(`[${i + 1}/${parcalar.length}] 2. Aşama: Karşılaştırmalı denetim & edebî cila (${adim1.motor})...`, yuzde + (50 / parcalar.length));
+
+      const adim2 = await yedekliCagir(
+        denetmenSistem,
+        `ÖNCEKİ BAĞLAM:
+${baglamOzeti}
+
+İNGİLİZCE KAYNAK:
+${parcalar[i]}
+
+TÜRKÇE TASLAK:
+${adim1.metin}`,
+        false
+      );
+
+      let nihai = adim2.metin;
+      if (adim2.metin.includes('---OZET---')) {
+        const bol = adim2.metin.split('---OZET---');
+        nihai = bol[0].trim();
+        baglamOzeti = bol[1].trim().slice(-1400);
+      }
+
+      tamamlananlar.push(nihai);
+      denetimRaporu.push(`Parça ${i + 1}: Çeviri (${adim1.motor}) → Denetim (${adim2.motor}) tamamlandı.`);
+      durumuKaydet();
+      ekraniGuncelle();
+    }
+
+    if (tamamlananlar.length === parcalar.length) {
+      durumYaz(`Tamamlandı! (${parcalar.length}/${parcalar.length} parça). DOCX veya PDF olarak indirebilirsiniz.`, 100);
+    } else {
+      durumYaz(`Duraklatıldı (${tamamlananlar.length}/${parcalar.length} parça kaydedildi).`);
+    }
+  } catch (err) {
+    durumYaz('Durduruldu: ' + err.message);
+  } finally {
+    calisiyor = false;
+    document.getElementById('btnStart').disabled = false;
+    document.getElementById('btnStop').disabled = true;
+  }
+}
+
+function durdur() {
+  calisiyor = false;
+  durumYaz('Mevcut parça biter bitmez duraklatılacak...');
+}
+
+async function indirDocx() {
+  if (!tamamlananlar.length) return alert('İndirilecek çeviri henüz yok.');
+  const { Document, Packer, Paragraph, TextRun } = window.docx;
+  const paragraflar = [];
+  for (const bolum of tamamlananlar) {
+    for (const satir of bolum.split(/
+
++/)) {
+      if (satir.trim()) {
+        paragraflar.push(new Paragraph({
+          children: [new TextRun({ text: satir.trim(), font: 'Times New Roman', size: 24 })],
+          spacing: { after: 160 }
+        }));
+      }
+    }
+  }
+  const doc = new Document({ sections: [{ children: paragraflar }] });
+  const blob = await Packer.toBlob(doc);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (kitapAdi || 'BILGIN_Ceviri') + '_TR_NIHAI.docx';
+  a.click();
+}
+
+function yazdirPdf() {
+  if (!tamamlananlar.length) return alert('PDF yapılacak çeviri henüz yok.');
+  sekmeSec('out');
+  window.print();
+}
+</script>
+</body>
+</html>
