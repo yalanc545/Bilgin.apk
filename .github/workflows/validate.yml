@@ -1,0 +1,38 @@
+name: Validate BILGIN sources
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [bilgin-foundation-2026]
+jobs:
+  notebook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate notebook JSON and Python syntax
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("BILGIN_Colab_Motoru_1_1.ipynb")
+          nb = json.loads(p.read_text(encoding="utf-8"))
+          assert nb.get("nbformat") == 4
+          cells = [c for c in nb["cells"] if c.get("cell_type") == "code"]
+          assert len(cells) >= 3
+          for i, cell in enumerate(cells):
+              compile("".join(cell.get("source", [])), f"cell-{i}", "exec")
+          print(f"Notebook valid: {len(cells)} Python cells compile.")
+          PY
+      - name: Validate client HTML structure
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s = Path("index.html").read_text(encoding="utf-8")
+          for token in ("id=\"endpoint\"", "id=\"token\"", "id=\"start\"", "id=\"pause\"", "id=\"download\""):
+              assert token in s, token
+          assert "GROQ_API_KEY" not in s and "GEMINI_API_KEY" not in s
+          print("Client structure and secret separation valid.")
+          PY
