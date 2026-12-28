@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d1117"><title>BİLGİN</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--txt:#e6edf3;--muted:#8b949e;--blue:#2f81f7}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}h1{font-size:22px;margin:0}.tag{font-size:11px;color:#7ee787;border:1px solid var(--line);padding:4px 8px;border-radius:20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}
+input,button{width:100%;border:1px solid var(--line);border-radius:8px;padding:12px;background:#0d1117;color:var(--txt);font-size:14px}button{font-weight:650;cursor:pointer;background:var(--card)}button.primary{background:var(--blue);color:white}button:disabled{opacity:.45}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.status{font-size:13px;color:var(--muted);white-space:pre-wrap}progress{width:100%;height:10px;margin-top:10px}small{color:var(--muted)}
+</style></head><body>
+<header><h1>BİLGİN</h1><span class="tag">Kitap Çeviri Sistemi</span></header>
+<section class="panel"><b>Colab bağlantısı</b><label>Colab geçici sunucu adresi</label><input id="endpoint" type="url" placeholder="https://....trycloudflare.com"><label>Colab erişim anahtarı</label><input id="token" type="password" autocomplete="off" placeholder="Oturum erişim anahtarı"><small>Sağlayıcı API anahtarlarını buraya yazmayın. Yalnızca Colab oturum anahtarı kullanılır.</small><div class="actions"><button id="save">Bağlantıyı Kaydet</button><button id="test">Bağlantıyı Sına</button></div></section>
+<section class="panel"><b>Kitap işlemi</b><label>İngilizce kitap (PDF, DOCX veya TXT)</label><input id="book" type="file" accept=".pdf,.docx,.txt"><label>Parça boyutu (kelime)</label><input id="chunk" type="number" min="400" max="1300" step="50" value="700"><div class="actions"><button class="primary" id="start">Çeviriyi Başlat</button><button id="pause">Duraklat</button></div></section>
+<section class="panel"><b>İşlem durumu</b><div class="status" id="status">Colab motoruna bağlanmaya hazır.</div><progress id="progress" value="0" max="100"></progress><div class="actions"><button id="refresh">Durumu Yenile</button><button id="download">Tamamlanan DOCX'i İndir</button></div></section>
+<script>
+const $=id=>document.getElementById(id);let poller=null;
+function config(){return{url:$('endpoint').value.trim().replace(/\/+$/,''),token:$('token').value.trim()}}
+function headers(){return{'X-Bilgin-Token':config().token}}
+function show(s,p){$('status').textContent=s;if(p!==undefined)$('progress').value=p}
+$('save').onclick=()=>{sessionStorage.setItem('bilgin_url',config().url);sessionStorage.setItem('bilgin_token',config().token);show('Bağlantı bilgileri bu sekme için kaydedildi.')};
+$('endpoint').value=sessionStorage.getItem('bilgin_url')||'';$('token').value=sessionStorage.getItem('bilgin_token')||'';
+async function api(path,opts={}){let c=config();if(!c.url||!c.token)throw Error('Önce Colab adresini ve oturum erişim anahtarını girin.');opts.headers={...(opts.headers||{}),...headers()};let r=await fetch(c.url+path,opts);if(!r.ok)throw Error('Sunucu '+r.status+': '+(await r.text()).slice(0,300));return r}
+$('test').onclick=async()=>{try{let j=await(await api('/health')).json();show('Bağlantı başarılı. '+j.message)}catch(e){show('Bağlantı kurulamadı: '+e.message)}};
+$('start').onclick=async()=>{try{let f=$('book').files[0];if(!f)throw Error('Önce kitap dosyasını seçin.');let n=Number($('chunk').value);if(!Number.isInteger(n)||n<400||n>1300)throw Error('Parça boyutu 400-1300 arasında olmalı.');let fd=new FormData();fd.append('file',f);fd.append('chunk_size',String(n));show('Kitap Colab motoruna gönderiliyor...');let j=await(await api('/start',{method:'POST',body:fd})).json();show(j.message);if(poller)clearInterval(poller);poller=setInterval(status,5000);await status()}catch(e){show('Başlatılamadı: '+e.message)}};
+$('pause').onclick=async()=>{try{let j=await(await api('/pause',{method:'POST'})).json();show(j.message)}catch(e){show(e.message)}};
+async function status(){try{let j=await(await api('/status')).json();show(j.message,j.percent);if(['completed','paused','error','idle'].includes(j.state)&&poller){clearInterval(poller);poller=null}}catch(e){show('Durum alınamadı: '+e.message)}}
+$('refresh').onclick=status;
+$('download').onclick=async()=>{try{let r=await api('/result');let b=await r.blob(),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='BILGIN_TR_NIHAI.docx';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}catch(e){show('İndirme başarısız: '+e.message)}};
+</script></body></html>
